@@ -1,36 +1,648 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HR Management System
 
-## Getting Started
+A full-stack HR Management System built with **Next.js 16**, **TypeScript**, **Prisma ORM**, and **PostgreSQL**.
 
-First, run the development server:
+The system allows administrators to manage companies, employees, designations, salaries, and projects through REST APIs.
+
+---
+
+# Tech Stack
+
+## Frontend
+- Next.js 16 (App Router)
+- React
+- TypeScript
+- Tailwind CSS
+- Lucide React
+
+## Backend
+- Next.js API Routes
+- Prisma ORM
+- PostgreSQL
+
+---
+
+# Features
+
+## Company Management
+- Create Company
+- View Companies
+- Update Company
+- Delete Company
+
+---
+
+## Designation Management
+
+- Create Designation
+- View Designations
+- Update Designation
+- Delete Designation
+
+---
+
+## Employee Management
+
+- Create Employee
+- View Employees
+- Update Employee
+- Delete Employee
+
+Validation includes:
+
+- Unique Email
+- Unique Employee Code
+- Company Validation
+- Designation Validation
+- Manager Assignment
+
+---
+
+## Salary Management
+
+- Create Salary
+- View Salaries
+- Update Salary
+- Delete Salary
+
+Features:
+
+- Net Salary Calculation
+- Payment Status
+- Paid Date
+
+---
+
+## Project Management
+
+- Create Project
+- View Projects
+- Update Project
+- Delete Project
+
+Supports:
+
+- Project Status
+- Employee Assignment
+- Company Assignment
+
+---
+
+# Project Structure
+
+```
+src
+│
+├── app
+│   ├── api
+│   │
+│   ├── dashboard
+│   ├── login
+│   └── layout.tsx
+│
+├── components
+│   ├── companies
+│   ├── employees
+│   ├── designations
+│   ├── salaries
+│   ├── projects
+│   ├── layout
+│   └── ui
+│
+├── services
+│
+├── types
+│
+└── lib
+      prisma.ts
+```
+
+---
+
+# Database Schema
+
+The application contains the following tables:
+
+- Company
+- Designation
+- Employee
+- Salary
+- Project
+- ProjectEmployee
+
+---
+
+# Relationships
+
+Company
+
+↓
+
+Designation
+
+↓
+
+Employee
+
+↓
+
+Salary
+
+
+
+Company
+
+↓
+
+Project
+
+↓
+
+ProjectEmployee
+
+↓
+
+Employee
+
+---
+
+# Installation
+
+## 1 Clone Repository
+
+```bash
+git clone <repository-url>
+```
+
+---
+
+## 2 Open Project
+
+```bash
+cd hr-management-system
+```
+
+---
+
+## 3 Install Packages
+
+```bash
+npm install
+```
+
+---
+
+## 4 Configure Environment
+
+Create
+
+```
+.env
+```
+
+Add
+
+```env
+DATABASE_URL="postgresql://username:password@localhost:5432/hr_management"
+```
+
+---
+
+## 5 Generate Prisma Client
+
+```bash
+npx prisma generate
+```
+
+---
+
+## 6 Run Migration
+
+```bash
+npx prisma migrate dev
+```
+
+---
+
+## 7 Start Development Server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Application:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+# Prisma Commands
 
-To learn more about Next.js, take a look at the following resources:
+Generate Client
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npx prisma generate
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Migration
 
-## Deploy on Vercel
+```bash
+npx prisma migrate dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Open Prisma Studio
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npx prisma studio
+```
+
+Reset Database
+
+```bash
+npx prisma migrate reset
+```
+
+---
+
+# API Documentation
+
+Base URL
+
+```
+http://localhost:3000/api
+```
+
+---
+
+# Company APIs
+
+## Get Companies
+
+GET
+
+```
+/api/companies
+```
+
+Response
+
+```json
+[
+  {
+    "id":1,
+    "name":"ABC Company",
+    "email":"abc@gmail.com"
+  }
+]
+```
+
+---
+
+## Create Company
+
+POST
+
+```
+/api/companies
+```
+
+Request
+
+```json
+{
+  "name":"ABC Company",
+  "email":"abc@gmail.com",
+  "phone":"03001234567",
+  "address":"Lahore",
+  "website":"https://abc.com"
+}
+```
+
+Response
+
+```json
+{
+  "message":"Company created successfully."
+}
+```
+
+---
+
+# Designation APIs
+
+## Get Designations
+
+GET
+
+```
+/api/designations
+```
+
+---
+
+## Create Designation
+
+POST
+
+```
+/api/designations
+```
+
+Request
+
+```json
+{
+  "title":"Software Engineer",
+  "description":"Backend Developer",
+  "companyId":1
+}
+```
+
+---
+
+# Employee APIs
+
+## Get Employees
+
+GET
+
+```
+/api/employees
+```
+
+---
+
+## Get Employee By ID
+
+GET
+
+```
+/api/employees/1
+```
+
+---
+
+## Create Employee
+
+POST
+
+```
+/api/employees
+```
+
+Request
+
+```json
+{
+  "employeeCode":"EMP001",
+  "firstName":"Ali",
+  "lastName":"Khan",
+  "email":"ali@example.com",
+  "phone":"03001234567",
+  "address":"Lahore",
+  "joiningDate":"2026-07-20",
+  "status":"ACTIVE",
+  "companyId":1,
+  "designationId":1,
+  "managerId":null
+}
+```
+
+Response
+
+```json
+{
+  "message":"Employee created successfully."
+}
+```
+
+---
+
+## Update Employee
+
+PUT
+
+```
+/api/employees/1
+```
+
+---
+
+## Delete Employee
+
+DELETE
+
+```
+/api/employees/1
+```
+
+---
+
+# Salary APIs
+
+## Get Salaries
+
+GET
+
+```
+/api/salaries
+```
+
+---
+
+## Create Salary
+
+POST
+
+```
+/api/salaries
+```
+
+Request
+
+```json
+{
+  "employeeId":1,
+  "companyId":1,
+  "month":7,
+  "year":2026,
+  "basicSalary":50000,
+  "allowances":10000,
+  "bonus":5000,
+  "deductions":2000,
+  "paymentStatus":"PAID"
+}
+```
+
+---
+
+## Update Salary
+
+PUT
+
+```
+/api/salaries/1
+```
+
+---
+
+## Delete Salary
+
+DELETE
+
+```
+/api/salaries/1
+```
+
+---
+
+# Project APIs
+
+## Get Projects
+
+GET
+
+```
+/api/projects
+```
+
+---
+
+## Create Project
+
+POST
+
+```
+/api/projects
+```
+
+Request
+
+```json
+{
+  "name":"HR Portal",
+  "description":"Employee Management System",
+  "startDate":"2026-07-01",
+  "endDate":"2026-12-01",
+  "status":"IN_PROGRESS",
+  "companyId":1
+}
+```
+
+---
+
+## Update Project
+
+PUT
+
+```
+/api/projects/1
+```
+
+---
+
+## Delete Project
+
+DELETE
+
+```
+/api/projects/1
+```
+
+---
+
+# HTTP Status Codes
+
+| Code | Meaning |
+|------|---------|
+|200|Success|
+|201|Created|
+|400|Bad Request|
+|404|Not Found|
+|409|Duplicate Record|
+|500|Internal Server Error|
+
+---
+
+# Validation
+
+Employee
+
+- Email must be unique
+- Employee Code must be unique
+- Company must exist
+- Designation must belong to company
+
+Salary
+
+- One salary per employee per month
+- Employee must exist
+- Company must exist
+
+Project
+
+- Company must exist
+- Valid Project Status
+
+Designation
+
+- Company must exist
+
+---
+
+# Module Explanation
+
+## Companies Module
+
+Stores company information and acts as the parent entity for employees, designations, salaries, and projects.
+
+---
+
+## Designations Module
+
+Stores job titles within a company. Every employee is assigned a designation.
+
+---
+
+## Employees Module
+
+Maintains employee profiles including personal information, company assignment, designation, manager hierarchy, and employment status.
+
+---
+
+## Salaries Module
+
+Stores monthly salary records including basic salary, allowances, bonuses, deductions, payment status, and net salary.
+
+---
+
+## Projects Module
+
+Manages company projects, project status, timelines, and employee assignments.
+
+---
+
+# Future Improvements
+
+- JWT Authentication
+- Role-Based Access Control (RBAC)
+- File Uploads
+- Attendance Module
+- Leave Management
+- Payroll Reports
+- Dashboard Charts
+- Email Notifications
+- Search & Pagination
+- Docker Deployment
+
+---
+
+# Author
+
+**Sania Shahzad**
+
+BS Computer Science
+
+University of Gujrat
