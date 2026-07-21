@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+  ON_LEAVE
+  TERMINATED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+enum ProjectStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  ON_HOLD
+  CANCELLED
+}
+
+model Company {
+  id      Int     @id @default(autoincrement())
+  name    String
+  email   String  @unique
+  phone   String
+  address String
+  website String?
+  status  Boolean @default(true)
+
+  designations Designation[]
+  employees    Employee[]
+  salaries     Salary[]
+  projects     Project[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Designation {
+  id          Int     @id @default(autoincrement())
+  title       String
+  description String?
+
+  companyId Int
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  employees Employee[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Employee {
+  id Int @id @default(autoincrement())
+
+  employeeCode String @unique
+
+  firstName String
+  lastName  String
+
+  email   String @unique
+  phone   String
+  address String
+
+  joiningDate DateTime
+
+  status EmployeeStatus @default(ACTIVE)
+
+  companyId Int
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  designationId Int
+  designation   Designation @relation(fields: [designationId], references: [id], onDelete: Restrict)
+
+  managerId Int?
+  manager   Employee? @relation("Manager", fields: [managerId], references: [id])
+
+  subordinates Employee[] @relation("Manager")
+
+  salaries Salary[]
+
+  projectAssignments ProjectEmployee[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Salary {
+  id Int @id @default(autoincrement())
+
+  employeeId Int
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  companyId Int
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  month Int
+  year  Int
+
+  basicSalary Float
+  allowances  Float @default(0)
+  bonus       Float @default(0)
+  deductions  Float @default(0)
+
+  netSalary Float
+
+  paymentStatus PaymentStatus @default(PENDING)
+
+  paidAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([employeeId, month, year])
+}
+
+model Project {
+  id Int @id @default(autoincrement())
+
+  name        String
+  description String?
+
+  startDate DateTime
+  endDate   DateTime?
+
+  status ProjectStatus @default(PLANNED)
+
+  companyId Int
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  employees ProjectEmployee[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ProjectEmployee {
+  id Int @id @default(autoincrement())
+
+  projectId  Int
+  employeeId Int
+
+  role String
+
+  assignedAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, employeeId])
+}
