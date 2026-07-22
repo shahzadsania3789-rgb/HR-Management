@@ -1,12 +1,15 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { authenticate } from "@/lib/auth";
 
 // =======================
 // GET ALL EMPLOYEES
 // =======================
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    authenticate(request);
+
     const employees = await prisma.employee.findMany({
       include: {
         company: true,
@@ -19,36 +22,31 @@ export async function GET() {
     });
 
     return NextResponse.json(employees);
-
   } catch (error) {
     console.error(error);
 
     return NextResponse.json(
-      { message: "Failed to fetch employees." },
-      { status: 500 }
+      { message: "Authentication required." },
+      { status: 401 }
     );
   }
 }
-
-
 
 // =======================
 // CREATE EMPLOYEE
 // =======================
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    authenticate(request);
 
     const body = await request.json();
 
-
     const companyId = Number(body.companyId);
     const designationId = Number(body.designationId);
-    const managerId = body.managerId 
-      ? Number(body.managerId) 
+    const managerId = body.managerId
+      ? Number(body.managerId)
       : null;
-
-
 
     // =======================
     // CHECK DUPLICATE EMAIL
@@ -60,21 +58,16 @@ export async function POST(request: Request) {
       },
     });
 
-
     if (existingEmail) {
-
       return NextResponse.json(
         {
-          message: "Email already exists."
+          message: "Email already exists.",
         },
         {
-          status: 400
+          status: 400,
         }
       );
-
     }
-
-
 
     // =======================
     // CHECK DUPLICATE EMPLOYEE CODE
@@ -86,21 +79,16 @@ export async function POST(request: Request) {
       },
     });
 
-
     if (existingCode) {
-
       return NextResponse.json(
         {
-          message: "Employee code already exists."
+          message: "Employee code already exists.",
         },
         {
-          status: 400
+          status: 400,
         }
       );
-
     }
-
-
 
     // =======================
     // CHECK COMPANY EXISTS
@@ -112,111 +100,73 @@ export async function POST(request: Request) {
       },
     });
 
-
     if (!company) {
-
       return NextResponse.json(
         {
-          message: "Company not found."
+          message: "Company not found.",
         },
         {
-          status: 404
+          status: 404,
         }
       );
-
     }
-
-
 
     // =======================
     // CHECK DESIGNATION BELONGS TO COMPANY
     // =======================
 
     const designation = await prisma.designation.findFirst({
-
       where: {
         id: designationId,
         companyId: companyId,
       },
-
     });
 
-
-
     if (!designation) {
-
       return NextResponse.json(
         {
           message:
-            "Designation does not belong to this company."
+            "Designation does not belong to this company.",
         },
         {
-          status: 400
+          status: 400,
         }
       );
-
     }
-
-
 
     // =======================
     // CREATE EMPLOYEE
     // =======================
 
     const employee = await prisma.employee.create({
-
       data: {
-
         employeeCode: body.employeeCode,
-
         firstName: body.firstName,
-
         lastName: body.lastName,
-
         email: body.email,
-
         phone: body.phone,
-
         address: body.address,
-
         joiningDate: new Date(body.joiningDate),
-
         status: body.status || "ACTIVE",
-
-        companyId: companyId,
-
-        designationId: designationId,
-
-        managerId: managerId,
-
+        companyId,
+        designationId,
+        managerId,
       },
-
     });
 
-
-
-    return NextResponse.json(
-      employee,
-      {
-        status: 201
-      }
-    );
-
-
-
+    return NextResponse.json(employee, {
+      status: 201,
+    });
   } catch (error) {
-
     console.error(error);
 
-
     return NextResponse.json(
       {
-        message: "Failed to create employee."
+        message: "Authentication required.",
       },
       {
-        status: 500
+        status: 401,
       }
     );
-
   }
 }

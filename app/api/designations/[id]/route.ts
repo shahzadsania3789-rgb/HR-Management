@@ -1,15 +1,18 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { authenticate } from "@/lib/auth";
 
 // =======================
 // GET DESIGNATION BY ID
 // =======================
 
 export async function GET(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    authenticate(request);
+
     const { id } = await params;
 
     const designation = await prisma.designation.findUnique({
@@ -23,8 +26,12 @@ export async function GET(
 
     if (!designation) {
       return NextResponse.json(
-        { message: "Designation not found." },
-        { status: 404 }
+        {
+          message: "Designation not found.",
+        },
+        {
+          status: 404,
+        }
       );
     }
 
@@ -33,8 +40,12 @@ export async function GET(
     console.error(error);
 
     return NextResponse.json(
-      { message: "Failed to fetch designation." },
-      { status: 500 }
+      {
+        message: "Authentication required.",
+      },
+      {
+        status: 401,
+      }
     );
   }
 }
@@ -44,10 +55,12 @@ export async function GET(
 // =======================
 
 export async function PUT(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    authenticate(request);
+
     const { id } = await params;
     const body = await request.json();
 
@@ -66,8 +79,12 @@ export async function PUT(
     console.error(error);
 
     return NextResponse.json(
-      { message: "Failed to update designation." },
-      { status: 500 }
+      {
+        message: "Authentication required.",
+      },
+      {
+        status: 401,
+      }
     );
   }
 }
@@ -77,10 +94,12 @@ export async function PUT(
 // =======================
 
 export async function DELETE(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    authenticate(request);
+
     const { id } = await params;
 
     const employee = await prisma.employee.findFirst({
@@ -95,7 +114,9 @@ export async function DELETE(
           message:
             "Cannot delete designation because employees are assigned.",
         },
-        { status: 400 }
+        {
+          status: 400,
+        }
       );
     }
 
@@ -112,8 +133,12 @@ export async function DELETE(
     console.error(error);
 
     return NextResponse.json(
-      { message: "Failed to delete designation." },
-      { status: 500 }
+      {
+        message: "Authentication required.",
+      },
+      {
+        status: 401,
+      }
     );
   }
 }

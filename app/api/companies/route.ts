@@ -1,9 +1,12 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { authenticate } from "@/lib/auth";
 
 // GET ALL COMPANIES
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    authenticate(request);
+
     const companies = await prisma.company.findMany({
       orderBy: {
         id: "asc",
@@ -11,17 +14,23 @@ export async function GET() {
     });
 
     return NextResponse.json(companies);
-  } catch {
+  } catch (error) {
     return NextResponse.json(
-      { message: "Failed to fetch companies." },
-      { status: 500 }
+      {
+        message: "Authentication required.",
+      },
+      {
+        status: 401,
+      }
     );
   }
 }
 
 // CREATE COMPANY
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    authenticate(request);
+
     const body = await request.json();
 
     const company = await prisma.company.create({
@@ -35,11 +44,17 @@ export async function POST(request: Request) {
       },
     });
 
-    return NextResponse.json(company, { status: 201 });
-  } catch {
+    return NextResponse.json(company, {
+      status: 201,
+    });
+  } catch (error) {
     return NextResponse.json(
-      { message: "Failed to create company." },
-      { status: 500 }
+      {
+        message: "Authentication required.",
+      },
+      {
+        status: 401,
+      }
     );
   }
 }

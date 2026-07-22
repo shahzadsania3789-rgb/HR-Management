@@ -1,15 +1,18 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { authenticate } from "@/lib/auth";
 
 // =======================
 // GET SALARY BY ID
 // =======================
 
 export async function GET(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    authenticate(request);
+
     const { id } = await params;
 
     const salary = await prisma.salary.findUnique({
@@ -39,10 +42,10 @@ export async function GET(
 
     return NextResponse.json(
       {
-        message: "Failed to fetch salary.",
+        message: "Authentication required.",
       },
       {
-        status: 500,
+        status: 401,
       }
     );
   }
@@ -53,12 +56,13 @@ export async function GET(
 // =======================
 
 export async function PUT(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await params;
+    authenticate(request);
 
+    const { id } = await params;
     const body = await request.json();
 
     const basicSalary = Number(body.basicSalary);
@@ -77,9 +81,13 @@ export async function PUT(
         id: Number(id),
       },
       data: {
-        month: body.month ? Number(body.month) : undefined,
+        month: body.month
+          ? Number(body.month)
+          : undefined,
 
-        year: body.year ? Number(body.year) : undefined,
+        year: body.year
+          ? Number(body.year)
+          : undefined,
 
         basicSalary: body.basicSalary
           ? basicSalary
@@ -108,10 +116,10 @@ export async function PUT(
 
     return NextResponse.json(
       {
-        message: "Failed to update salary.",
+        message: "Authentication required.",
       },
       {
-        status: 500,
+        status: 401,
       }
     );
   }
@@ -122,10 +130,12 @@ export async function PUT(
 // =======================
 
 export async function DELETE(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    authenticate(request);
+
     const { id } = await params;
 
     await prisma.salary.delete({
@@ -142,10 +152,10 @@ export async function DELETE(
 
     return NextResponse.json(
       {
-        message: "Failed to delete salary.",
+        message: "Authentication required.",
       },
       {
-        status: 500,
+        status: 401,
       }
     );
   }

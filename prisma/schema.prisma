@@ -28,6 +28,12 @@ enum ProjectStatus {
   CANCELLED
 }
 
+enum UserRole {
+  ADMIN
+  HR
+  MANAGER
+}
+
 model Company {
   id      Int     @id @default(autoincrement())
   name    String
@@ -41,6 +47,8 @@ model Company {
   employees    Employee[]
   salaries     Salary[]
   projects     Project[]
+
+   users User[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -159,4 +167,25 @@ model ProjectEmployee {
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, employeeId])
+}
+model User {
+  id Int @id @default(autoincrement())
+
+  name String
+
+  email String @unique
+
+  passwordHash String
+
+  role UserRole @default(HR)
+
+  isActive Boolean @default(true)
+
+  companyId Int?
+
+  company Company? @relation(fields: [companyId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
 }

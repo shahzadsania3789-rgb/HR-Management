@@ -1,12 +1,15 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { authenticate } from "@/lib/auth";
 
 // =======================
 // GET ALL DESIGNATIONS
 // =======================
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    authenticate(request);
+
     const designations = await prisma.designation.findMany({
       include: {
         company: true,
@@ -21,8 +24,12 @@ export async function GET() {
     console.error(error);
 
     return NextResponse.json(
-      { message: "Failed to fetch designations." },
-      { status: 500 }
+      {
+        message: "Authentication required.",
+      },
+      {
+        status: 401,
+      }
     );
   }
 }
@@ -31,20 +38,26 @@ export async function GET() {
 // CREATE DESIGNATION
 // =======================
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    authenticate(request);
+
     const body = await request.json();
 
     const company = await prisma.company.findUnique({
       where: {
-        id: body.companyId,
+        id: Number(body.companyId),
       },
     });
 
     if (!company) {
       return NextResponse.json(
-        { message: "Company not found." },
-        { status: 404 }
+        {
+          message: "Company not found.",
+        },
+        {
+          status: 404,
+        }
       );
     }
 
@@ -52,17 +65,23 @@ export async function POST(request: Request) {
       data: {
         title: body.title,
         description: body.description,
-        companyId: body.companyId,
+        companyId: Number(body.companyId),
       },
     });
 
-    return NextResponse.json(designation, { status: 201 });
+    return NextResponse.json(designation, {
+      status: 201,
+    });
   } catch (error) {
     console.error(error);
 
     return NextResponse.json(
-      { message: "Failed to create designation." },
-      { status: 500 }
+      {
+        message: "Authentication required.",
+      },
+      {
+        status: 401,
+      }
     );
   }
 }

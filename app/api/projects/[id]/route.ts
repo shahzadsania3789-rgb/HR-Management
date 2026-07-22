@@ -1,15 +1,18 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { authenticate } from "@/lib/auth";
 
 // =======================
 // GET PROJECT BY ID
 // =======================
 
 export async function GET(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    authenticate(request);
+
     const { id } = await params;
 
     const project = await prisma.project.findUnique({
@@ -43,10 +46,10 @@ export async function GET(
 
     return NextResponse.json(
       {
-        message: "Failed to fetch project.",
+        message: "Authentication required.",
       },
       {
-        status: 500,
+        status: 401,
       }
     );
   }
@@ -57,12 +60,13 @@ export async function GET(
 // =======================
 
 export async function PUT(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { id } = await params;
+    authenticate(request);
 
+    const { id } = await params;
     const body = await request.json();
 
     // Check company if provided
@@ -117,10 +121,10 @@ export async function PUT(
 
     return NextResponse.json(
       {
-        message: "Failed to update project.",
+        message: "Authentication required.",
       },
       {
-        status: 500,
+        status: 401,
       }
     );
   }
@@ -131,10 +135,12 @@ export async function PUT(
 // =======================
 
 export async function DELETE(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    authenticate(request);
+
     const { id } = await params;
 
     const projectId = Number(id);
@@ -173,10 +179,10 @@ export async function DELETE(
 
     return NextResponse.json(
       {
-        message: "Failed to delete project.",
+        message: "Authentication required.",
       },
       {
-        status: 500,
+        status: 401,
       }
     );
   }

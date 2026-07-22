@@ -1,15 +1,18 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { authenticate } from "@/lib/auth";
 
 // ==========================
 // GET COMPANY BY ID
 // ==========================
 
 export async function GET(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    authenticate(request);
+
     const { id } = await params;
 
     const company = await prisma.company.findUnique({
@@ -31,10 +34,11 @@ export async function GET(
 
     return NextResponse.json(
       {
-        message: "Failed to fetch company.",
-        error: String(error),
+        message: "Authentication required.",
       },
-      { status: 500 }
+      {
+        status: 401,
+      }
     );
   }
 }
@@ -44,10 +48,12 @@ export async function GET(
 // ==========================
 
 export async function PUT(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    authenticate(request);
+
     const { id } = await params;
     const body = await request.json();
 
@@ -71,10 +77,11 @@ export async function PUT(
 
     return NextResponse.json(
       {
-        message: "Failed to update company.",
-        error: String(error),
+        message: "Authentication required.",
       },
-      { status: 500 }
+      {
+        status: 401,
+      }
     );
   }
 }
@@ -84,10 +91,12 @@ export async function PUT(
 // ==========================
 
 export async function DELETE(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    authenticate(request);
+
     const { id } = await params;
 
     await prisma.company.delete({
@@ -104,10 +113,11 @@ export async function DELETE(
 
     return NextResponse.json(
       {
-        message: "Cannot delete company because related records exist.",
-        error: String(error),
+        message: "Authentication required.",
       },
-      { status: 400 }
+      {
+        status: 401,
+      }
     );
   }
 }

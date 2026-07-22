@@ -1,12 +1,15 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { authenticate } from "@/lib/auth";
 
 // =======================
 // GET ALL PROJECTS
 // =======================
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    authenticate(request);
+
     const projects = await prisma.project.findMany({
       include: {
         company: true,
@@ -26,8 +29,12 @@ export async function GET() {
     console.error(error);
 
     return NextResponse.json(
-      { message: "Failed to fetch projects." },
-      { status: 500 }
+      {
+        message: "Authentication required.",
+      },
+      {
+        status: 401,
+      }
     );
   }
 }
@@ -36,8 +43,10 @@ export async function GET() {
 // CREATE PROJECT
 // =======================
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    authenticate(request);
+
     const body = await request.json();
 
     const companyId = Number(body.companyId);
@@ -51,8 +60,12 @@ export async function POST(request: Request) {
 
     if (!company) {
       return NextResponse.json(
-        { message: "Company not found." },
-        { status: 404 }
+        {
+          message: "Company not found.",
+        },
+        {
+          status: 404,
+        }
       );
     }
 
@@ -61,19 +74,27 @@ export async function POST(request: Request) {
         name: body.name,
         description: body.description,
         startDate: new Date(body.startDate),
-        endDate: body.endDate ? new Date(body.endDate) : null,
+        endDate: body.endDate
+          ? new Date(body.endDate)
+          : null,
         status: body.status || "PLANNED",
         companyId,
       },
     });
 
-    return NextResponse.json(project, { status: 201 });
+    return NextResponse.json(project, {
+      status: 201,
+    });
   } catch (error) {
     console.error(error);
 
     return NextResponse.json(
-      { message: "Failed to create project." },
-      { status: 500 }
+      {
+        message: "Authentication required.",
+      },
+      {
+        status: 401,
+      }
     );
   }
 }
