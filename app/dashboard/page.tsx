@@ -26,6 +26,7 @@ import {
   TrendingUp,
   Inbox
 } from 'lucide-react';
+import {useRouter} from "next/navigation"
 
 interface Employee {
   id: string;
@@ -74,6 +75,9 @@ interface SidebarProps {
 }
 
 function Sidebar({ sidebarOpen, activeTab, setActiveTab }: SidebarProps) {
+  const router = useRouter();
+
+
   const navItems = [
     { name: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
     { name: 'Companies', icon: Building2, path: '/dashboard/companies' },
@@ -87,7 +91,7 @@ function Sidebar({ sidebarOpen, activeTab, setActiveTab }: SidebarProps) {
     <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#00a3cc] text-white flex flex-col transition-transform duration-300 lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
       <div className="h-20 flex items-center px-6 gap-3">
         <div className="flex items-center font-bold text-2xl tracking-wider">
-          <span className="text-white text-3xl font-extrabold mr-1">///</span>manez
+          <span className="text-white text-3xl font-extrabold mr-1"></span>manez
         </div>
       </div>
 
@@ -100,7 +104,7 @@ function Sidebar({ sidebarOpen, activeTab, setActiveTab }: SidebarProps) {
               key={item.name}
               onClick={() => {
                 setActiveTab(item.name);
-                window.history.pushState({}, '', item.path);
+                router.push(item.path);
               }}
               className={`w-full flex items-center gap-4 px-4 py-3.5 rounded-lg text-sm font-medium transition-colors ${
                 isActive ? 'bg-[#008fb3] text-white font-semibold shadow-inner' : 'text-cyan-100 hover:bg-[#008fb3]/50 hover:text-white'

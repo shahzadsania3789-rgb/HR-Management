@@ -2,11 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authenticate } from "@/lib/auth";
 
-// GET ALL COMPANIES
-export async function GET(request: NextRequest) {
+// GET ALL COMPANIES (Public)
+export async function GET() {
   try {
-    authenticate(request);
-
     const companies = await prisma.company.findMany({
       orderBy: {
         id: "asc",
@@ -15,18 +13,20 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(companies);
   } catch (error) {
+    console.error("Error fetching companies:", error);
+
     return NextResponse.json(
       {
-        message: "Authentication required.",
+        message: "Failed to fetch companies.",
       },
       {
-        status: 401,
+        status: 500,
       }
     );
   }
 }
 
-// CREATE COMPANY
+// CREATE COMPANY (Protected)
 export async function POST(request: NextRequest) {
   try {
     authenticate(request);

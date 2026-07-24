@@ -1,20 +1,44 @@
 import { NextRequest } from "next/server";
-import { verifyToken } from "./jwt";
+import { verifyAccessToken, JwtPayload } from "./jwt";
 
-export interface AuthUser {
-  userId: number;
-  email: string;
-  role: string;
-}
+// =========================
+// Authenticated User
+// =========================
 
-export function authenticate(request: NextRequest): AuthUser {
+export type AuthUser = JwtPayload;
+
+// =========================
+// Get Token From Header
+// =========================
+
+export function getTokenFromRequest(request: NextRequest): string | null {
   const authorization = request.headers.get("authorization");
 
-  if (!authorization || !authorization.startsWith("Bearer ")) {
-    throw new Error("Authentication required");
+  if (!authorization) {
+    return null;
   }
 
-  const token = authorization.split(" ")[1];
+  if (!authorization.startsWith("Bearer ")) {
+    return null;
+  }
 
-  return verifyToken(token) as AuthUser;
+  return authorization.split(" ")[1];
+}
+
+// =========================
+// Authenticate User
+// =========================
+
+export function authenticate(request: NextRequest): AuthUser {
+  const token = getTokenFromRequest(request);
+
+  if (!token) {
+    throw new Error("Authentication required.");
+  }
+
+  try {
+    return verifyAccessToken(token) as AuthUser;
+  } catch {
+    throw new Error("Invalid or expired access token.");
+  }
 }

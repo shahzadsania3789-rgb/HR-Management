@@ -1,378 +1,337 @@
-'use client';
+"use client"
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  Plus, 
-  Pencil, 
-  Trash2, 
-  Filter,
-  AlertCircle,
-  Loader2,
-  Briefcase,
-  Eye,
-  ChevronRight
-} from 'lucide-react';
+import React, { useState, useEffect, useCallback } from "react";
 
 interface Employee {
   id: string;
-  employeeId: string;
+  employeeCode?: string;
   firstName: string;
   lastName: string;
   email: string;
-  department?: string;
-  designation: string;
-  mobileNo: string;
-  dateOfJoining: string;
-  profileImage?: string;
-  status?: string;
+  phone?: string;
+  company?: {
+    name: string;
+  };
+  designation?: {
+    title: string;
+  };
+  manager?: {
+    firstName: string;
+    lastName: string;
+  };
+  joiningDate?: string;
+  status: string;
 }
 
-interface Company {
-  id: string;
-  name: string;
-}
-
-interface Designation {
-  id: string;
-  name: string;
-}
-
-interface ApiError {
-  message?: string;
-}
-
-const getMockEmployees = (): Employee[] => [
-  { id: '1', employeeId: '#MZ-001', firstName: 'Harry', lastName: 'Porter', email: 'harry@company.com', department: 'Technology', designation: 'Systems manager', mobileNo: '0332-463963', dateOfJoining: '1 March, 2023', status: 'Active' },
-  { id: '2', employeeId: '#MZ-002', firstName: 'Lary', lastName: 'Go', email: 'lary@company.com', department: 'Technology', designation: 'Frontend Developer', mobileNo: '0331-554433', dateOfJoining: '5 March, 2023', status: 'Active' },
-  { id: '3', employeeId: '#MZ-003', firstName: 'Sumona', lastName: 'Gang', email: 'sumona@company.com', department: 'Human Resources', designation: 'HR Executive', mobileNo: '0300-1122334', dateOfJoining: '12 April, 2023', status: 'Active' },
-  { id: '4', employeeId: '#MZ-004', firstName: 'David', lastName: 'Morph', email: 'david@company.com', department: 'Technology', designation: 'Systems manager', mobileNo: '0332-463963', dateOfJoining: '20 May, 2023', status: 'Active' },
-  { id: '5', employeeId: '#MZ-005', firstName: 'William', lastName: 'Cany', email: 'william@company.com', department: 'Finance', designation: 'Accountant', mobileNo: '0332-111222', dateOfJoining: '1 June, 2023', status: 'Active' }
-];
-
-const getMockCompanies = (): Company[] => [
-  { id: 'c1', name: 'Canada Branch' },
-  { id: 'c2', name: 'Dubai Branch' },
-  { id: 'c3', name: 'Pakistan Branch' }
-];
-
-const getMockDesignations = (): Designation[] => [
-  { id: 'd1', name: 'Systems manager' },
-  { id: 'd2', name: 'Frontend Developer' },
-  { id: 'd3', name: 'HR Executive' },
-  { id: 'd4', name: 'Accountant' }
-];
-
-export default function EmployeesPage() {
+export default function EmployeesListPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [companies, setCompanies] = useState<Company[]>([]);
-  const [designations, setDesignations] = useState<Designation[]>([]);
-  
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-
-  const [searchName, setSearchName] = useState<string>('');
-  const [searchId, setSearchId] = useState<string>('');
-  const [selectedDesignation, setSelectedDesignation] = useState<string>('');
-  
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const itemsPerPage = 7;
-
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [manualTokenInput, setManualTokenInput] = useState<string>("");
+  const [showTokenModal, setShowTokenModal] = useState<boolean>(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
-  const fetchWithAuth = useCallback(async (url: string, options: RequestInit = {}): Promise<unknown> => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('token') || 'mock-jwt-token' : 'mock-jwt-token';
-    const headers = {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`,
-      ...(options.headers || {}),
-    };
-    const response = await fetch(url, { ...options, headers });
-    if (!response.ok) {
-      throw new Error(`API error: ${response.statusText}`);
+  // Read authToken strictly via localStorage.getItem("authToken")
+  useEffect(() => {
+    const token = localStorage.getItem("authToken");
+    if (token) {
+      setAuthToken(token);
+    } else {
+      setShowTokenModal(true);
     }
-    return response.json();
   }, []);
 
-  const loadData = useCallback(async () => {
+  const handleSaveToken = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (manualTokenInput.trim()) {
+      localStorage.setItem("authToken", manualTokenInput.trim());
+      setAuthToken(manualTokenInput.trim());
+      setShowTokenModal(false);
+      setError(null);
+    }
+  };
+
+  const fetchEmployees = useCallback(async (token: string) => {
     setLoading(true);
     setError(null);
     try {
-      const [empData, compData, desData] = await Promise.all([
-        fetchWithAuth('/api/employees').catch(() => getMockEmployees()),
-        fetchWithAuth('/api/companies').catch(() => getMockCompanies()),
-        fetchWithAuth('/api/designations').catch(() => getMockDesignations()),
-      ]);
+      const response = await fetch("/api/employees", {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
-      const parsedEmp = empData && typeof empData === 'object' && 'employees' in empData 
-        ? (empData as { employees: Employee[] }).employees 
-        : Array.isArray(empData) ? empData : getMockEmployees();
+      const data = await response.json();
 
-      const parsedComp = compData && typeof compData === 'object' && 'companies' in compData 
-        ? (compData as { companies: Company[] }).companies 
-        : Array.isArray(compData) ? compData : getMockCompanies();
+      if (!response.ok) {
+        if (response.status === 401) {
+          setShowTokenModal(true);
+        }
+        throw new Error(data.message || data.error || "Failed to fetch employees.");
+      }
 
-      const parsedDes = desData && typeof desData === 'object' && 'designations' in desData 
-        ? (desData as { designations: Designation[] }).designations 
-        : Array.isArray(desData) ? desData : getMockDesignations();
-
-      setEmployees(parsedEmp);
-      setCompanies(parsedComp);
-      setDesignations(parsedDes);
-    } catch (err: unknown) {
-      const apiErr = err as ApiError;
-      setError(apiErr.message || 'Failed to load employee directory.');
-      setEmployees(getMockEmployees());
-      setCompanies(getMockCompanies());
-      setDesignations(getMockDesignations());
+      // Handle both direct array response or wrapper object containing employees
+      const employeeList = Array.isArray(data) ? data : data.employees || data.data || [];
+      setEmployees(employeeList);
+    } catch (err: any) {
+      setError(err.message || "An unexpected error occurred while fetching employees.");
     } finally {
       setLoading(false);
     }
-  }, [fetchWithAuth]);
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (authToken) {
+      fetchEmployees(authToken);
+    }
+  }, [authToken, fetchEmployees]);
 
-  const handleDelete = async () => {
-    if (!deleteId) return;
+  const handleDelete = async (id: string) => {
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      setShowTokenModal(true);
+      setError("Authentication required.");
+      return;
+    }
+
     setIsDeleting(true);
+    setError(null);
+    setSuccessMessage(null);
+
     try {
-      await fetchWithAuth(`/api/employees/${deleteId}`, { method: 'DELETE' }).catch(() => {});
-      setEmployees(employees.filter(e => e.id !== deleteId));
+      const response = await fetch(`/api/employees/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || data.error || "Failed to delete employee.");
+      }
+
+      setSuccessMessage("Employee successfully deleted.");
       setDeleteId(null);
-    } catch (err: unknown) {
-      const apiErr = err as ApiError;
-      window.alert(apiErr.message || 'Error deleting employee');
+      // Refresh the employee list automatically
+      fetchEmployees(token);
+    } catch (err: any) {
+      setError(err.message || "An unexpected error occurred during deletion.");
     } finally {
       setIsDeleting(false);
     }
   };
 
-  const filteredEmployees = employees.filter(emp => {
-    const fullName = `${emp.firstName} ${emp.lastName}`.toLowerCase();
-    const matchesName = fullName.includes(searchName.toLowerCase());
-    const matchesId = emp.employeeId.toLowerCase().includes(searchId.toLowerCase());
-    const matchesDesignation = selectedDesignation ? emp.designation === selectedDesignation : true;
-    return matchesName && matchesId && matchesDesignation;
-  });
-
-  const totalPages = Math.ceil(filteredEmployees.length / itemsPerPage) || 1;
-  const paginatedEmployees = filteredEmployees.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
-
   return (
-    <div className="min-h-screen bg-gray-50/50 p-6 space-y-6 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+    <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+      {/* Header & Create Button */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-4">
         <div>
-          <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
-            <span className="cursor-pointer hover:text-[#00A3C4]" onClick={() => { window.location.href = '/dashboard/employees'; }}>Dashboard</span>
-            <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
-            <span className="text-gray-900 font-medium">src/app/dashboard/employees/page.tsx</span>
-          </div>
-          <h1 className="text-xl font-bold text-gray-900">HRMS Employees Module</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+            Employees Management
+          </h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            View, manage, edit and delete employee records from your PostgreSQL database.
+          </p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <a 
-            href="/dashboard/employees"
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#00A3C4] text-white"
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setShowTokenModal(true)}
+            className="text-xs bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 px-3 py-2 rounded-md transition"
           >
-            Employee Table
-          </a>
-          <a 
-            href="/dashboard/employees/create"
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200"
-          >
-            Add Employee
-          </a>
-        </div>
-      </div>
-
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-bold text-gray-900">Hello Thomas 👋</h2>
-          <a 
-            href="/dashboard/employees/create"
-            className="inline-flex items-center gap-2 bg-[#00A3C4] hover:bg-[#008da8] text-white font-medium px-5 py-2.5 rounded-lg shadow-sm transition-colors text-sm"
-          >
-            <Plus className="w-4 h-4" />
-            Add Employee
-          </a>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex flex-wrap items-center gap-4">
-          <div className="flex-1 min-w-[200px]">
-            <input
-              type="text"
-              placeholder="Search Employee Name..."
-              value={searchName}
-              onChange={(e) => setSearchName(e.target.value)}
-              className="w-full bg-gray-50/50 border border-gray-200 rounded-lg px-3.5 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#00A3C4]/20 focus:border-[#00A3C4]"
-            />
-          </div>
-          <div className="flex-1 min-w-[200px]">
-            <input
-              type="text"
-              placeholder="Search Employee ID (e.g. #MZ-001)"
-              value={searchId}
-              onChange={(e) => setSearchId(e.target.value)}
-              className="w-full bg-gray-50/50 border border-gray-200 rounded-lg px-3.5 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#00A3C4]/20 focus:border-[#00A3C4]"
-            />
-          </div>
-          <div className="flex-1 min-w-[200px]">
-            <select
-              value={selectedDesignation}
-              onChange={(e) => setSelectedDesignation(e.target.value)}
-              className="w-full bg-gray-50/50 border border-gray-200 rounded-lg px-3.5 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#00A3C4]/20 focus:border-[#00A3C4]"
-            >
-              <option value="">All Designations</option>
-              {designations.map((des) => (
-                <option key={des.id} value={des.name}>{des.name}</option>
-              ))}
-            </select>
-          </div>
-          <button 
-            onClick={() => { setSearchName(''); setSearchId(''); setSelectedDesignation(''); }}
-            className="inline-flex items-center gap-2 bg-[#00A3C4] hover:bg-[#008da8] text-white px-5 py-2 rounded-lg text-sm font-medium transition-colors"
-          >
-            <Filter className="w-4 h-4" />
-            Reset Filters
+            {authToken ? "🔑 Update Token" : "⚠️ Set Token"}
           </button>
-        </div>
-
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-          {loading ? (
-            <div className="flex flex-col items-center justify-center py-20 text-gray-500 gap-3">
-              <Loader2 className="w-8 h-8 animate-spin text-[#00A3C4]" />
-              <p className="text-sm font-medium">Fetching employees using GET /api/employees...</p>
-            </div>
-          ) : error ? (
-            <div className="flex flex-col items-center justify-center py-20 text-red-500 gap-3">
-              <AlertCircle className="w-8 h-8" />
-              <p className="text-sm font-medium">{error}</p>
-              <button onClick={() => { loadData(); }} className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-200">
-                Retry
-              </button>
-            </div>
-          ) : paginatedEmployees.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-gray-400 gap-2">
-              <Briefcase className="w-10 h-10 stroke-1" />
-              <p className="text-sm font-medium text-gray-600">No employees found in directory</p>
-              <a href="/dashboard/employees/create" className="text-xs text-[#00A3C4] font-semibold hover:underline">
-                + Add your first employee
-              </a>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-gray-50/75 border-b border-gray-100 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                    <th className="py-3.5 px-4">Employee ID</th>
-                    <th className="py-3.5 px-4">Name</th>
-                    <th className="py-3.5 px-4">Email</th>
-                    <th className="py-3.5 px-4">Department</th>
-                    <th className="py-3.5 px-4">Designation</th>
-                    <th className="py-3.5 px-4">Mobile No</th>
-                    <th className="py-3.5 px-4">Date Of Joining</th>
-                    <th className="py-3.5 px-4 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 text-sm text-gray-600">
-                  {paginatedEmployees.map((emp) => (
-                    <tr key={emp.id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="py-4 px-4 font-medium text-gray-900">{emp.employeeId}</td>
-                      <td className="py-4 px-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-cyan-100 text-[#00A3C4] flex items-center justify-center font-bold text-xs">
-                            {`${emp.firstName?.[0] || ''}${emp.lastName?.[0] || ''}`}
-                          </div>
-                          <span className="font-medium text-gray-900">{emp.firstName} {emp.lastName}</span>
-                        </div>
-                      </td>
-                      <td className="py-4 px-4 text-gray-500">{emp.email}</td>
-                      <td className="py-4 px-4 text-gray-500">{emp.department || 'Technology'}</td>
-                      <td className="py-4 px-4 text-gray-500">{emp.designation}</td>
-                      <td className="py-4 px-4 text-gray-500">{emp.mobileNo}</td>
-                      <td className="py-4 px-4 text-gray-500">{emp.dateOfJoining}</td>
-                      <td className="py-4 px-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <a 
-                            href={`/dashboard/employees/${emp.id}/edit`}
-                            title="View/Edit Employee"
-                            className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center hover:bg-blue-100 transition-colors"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </a>
-                          <a 
-                            href={`/dashboard/employees/${emp.id}/edit`}
-                            title="Edit Employee"
-                            className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center hover:bg-emerald-100 transition-colors"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </a>
-                          <button 
-                            onClick={() => setDeleteId(emp.id)}
-                            title="Delete Employee"
-                            className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center hover:bg-rose-100 transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {!loading && filteredEmployees.length > 0 && (
-            <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-end gap-2">
-              {Array.from({ length: totalPages }).map((_, idx) => (
-                <button
-                  key={idx + 1}
-                  onClick={() => setCurrentPage(idx + 1)}
-                  className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
-                    currentPage === idx + 1 ? 'bg-[#00A3C4] text-white shadow-sm' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}
-                >
-                  {idx + 1}
-                </button>
-              ))}
-            </div>
-          )}
+          <a
+            href="/dashboard/employees/create"
+            className="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+          >
+            + Create Employee
+          </a>
         </div>
       </div>
 
+      {/* Token Helper Modal / Banner */}
+      {showTokenModal && (
+        <div className="mb-6 bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-300 dark:border-yellow-700 p-4 rounded-lg shadow-sm">
+          <h3 className="text-sm font-bold text-yellow-800 dark:text-yellow-200 mb-1">
+            JWT Token Authentication Required
+          </h3>
+          <p className="text-xs text-yellow-700 dark:text-yellow-300 mb-3">
+            Your backend requires <code className="bg-yellow-100 dark:bg-yellow-800 px-1 py-0.5 rounded">Authorization: Bearer &lt;token&gt;</code>. Please input your JWT token to store it in <code className="bg-yellow-100 dark:bg-yellow-800 px-1 py-0.5 rounded">localStorage.setItem(&quot;authToken&quot;, ...)</code>.
+          </p>
+          <form onSubmit={handleSaveToken} className="flex gap-2">
+            <input
+              type="text"
+              placeholder="Paste your JWT token here..."
+              value={manualTokenInput}
+              onChange={(e) => setManualTokenInput(e.target.value)}
+              className="flex-1 text-xs px-3 py-2 border border-yellow-300 dark:border-yellow-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-yellow-500"
+            />
+            <button
+              type="submit"
+              className="bg-yellow-600 hover:bg-yellow-700 text-white text-xs px-4 py-2 rounded font-medium shadow-sm transition"
+            >
+              Save Token
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Error Banner */}
+      {error && (
+        <div className="mb-6 bg-red-50 dark:bg-red-900/30 border border-red-400 dark:border-red-600 text-red-700 dark:text-red-300 px-4 py-3 rounded-md text-sm">
+          {error}
+        </div>
+      )}
+
+      {/* Success Banner */}
+      {successMessage && (
+        <div className="mb-6 bg-green-50 dark:bg-green-900/30 border border-green-400 dark:border-green-600 text-green-700 dark:text-green-300 px-4 py-3 rounded-md text-sm">
+          {successMessage}
+        </div>
+      )}
+
+      {/* Main Table Card */}
+      <div className="bg-white dark:bg-gray-800 shadow rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700">
+        {loading ? (
+          <div className="py-16 text-center text-gray-500 dark:text-gray-400 text-sm">
+            Loading employees from database...
+          </div>
+        ) : employees.length === 0 ? (
+          <div className="py-16 text-center">
+            <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">
+              No employees found in the system.
+            </p>
+            <a
+              href="/dashboard/employees/create"
+              className="inline-flex items-center text-sm font-medium text-indigo-600 hover:text-indigo-500"
+            >
+              &rarr; Create your first employee
+            </a>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+              <thead className="bg-gray-50 dark:bg-gray-700/50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                    Employee Code
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                    Name
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                    Email / Phone
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                    Company
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                    Designation
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                    Manager
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                    Joining Date
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                {employees.map((emp) => (
+                  <tr key={emp.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/30 transition">
+                    <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-900 dark:text-white">
+                      {emp.employeeCode || "N/A"}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-gray-900 dark:text-white">
+                      {emp.firstName} {emp.lastName}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-gray-500 dark:text-gray-400">
+                      <div>{emp.email}</div>
+                      <div className="text-xs text-gray-400">{emp.phone || "No phone"}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-gray-500 dark:text-gray-300">
+                      {emp.company?.name || "N/A"}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-gray-500 dark:text-gray-300">
+                      {emp.designation?.title || "N/A"}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-gray-500 dark:text-gray-300">
+                      {emp.manager ? `${emp.manager.firstName} ${emp.manager.lastName}` : "None"}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-gray-500 dark:text-gray-400 text-xs">
+                      {emp.joiningDate ? new Date(emp.joiningDate).toLocaleDateString() : "N/A"}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span
+                        className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                          emp.status === "ACTIVE"
+                            ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
+                            : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300"
+                        }`}
+                      >
+                        {emp.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                      <a
+                        href={`/dashboard/employees/${emp.id}`}
+                        className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-900"
+                      >
+                        Edit
+                      </a>
+                      <button
+                        onClick={() => setDeleteId(emp.id)}
+                        className="text-red-600 dark:text-red-400 hover:text-red-900"
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Delete Confirmation Modal */}
       {deleteId && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
-            <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
-              <Trash2 className="w-6 h-6" />
-            </div>
-            <div className="text-center space-y-1">
-              <h3 className="text-lg font-bold text-gray-900">Delete Employee Record</h3>
-              <p className="text-sm text-gray-500">Are you sure you want to delete this employee? This will call <code className="text-xs bg-gray-100 px-1 py-0.5 rounded">DELETE /api/employees/:id</code>.</p>
-            </div>
-            <div className="flex gap-3 pt-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-lg p-6 max-w-sm w-full shadow-xl border border-gray-200 dark:border-gray-700">
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">
+              Confirm Delete
+            </h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
+              Are you sure you want to delete this employee? This action cannot be undone.
+            </p>
+            <div className="flex justify-end gap-3">
               <button
                 type="button"
-                disabled={isDeleting}
                 onClick={() => setDeleteId(null)}
-                className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-md"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 disabled={isDeleting}
-                onClick={handleDelete}
-                className="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-sm font-semibold text-white shadow-sm flex items-center justify-center gap-2"
+                onClick={() => handleDelete(deleteId)}
+                className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-md disabled:opacity-50"
               >
-                {isDeleting && <Loader2 className="w-4 h-4 animate-spin" />}
-                Confirm Delete
+                {isDeleting ? "Deleting..." : "Delete"}
               </button>
             </div>
           </div>

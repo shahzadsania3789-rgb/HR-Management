@@ -1,5 +1,7 @@
 'use client';
 
+
+
 import React, { useState, useEffect } from 'react';
 import { 
   Building2, 
@@ -49,17 +51,17 @@ export default function SignupPage() {
         }
 
         const data = await response.json();
-        // Assuming data is an array of companies or contains an array
         const companyList = Array.isArray(data) ? data : (data.companies || []);
-        setCompanies(companyList);
+        
         if (companyList.length > 0) {
+          setCompanies(companyList);
           setCompanyId(String(companyList[0].id));
         }
       } catch (err: unknown) {
         if (err instanceof Error) {
           setError(err.message);
         } else {
-          setError('Could not load company list from server.');
+          setError('Failed to load companies from the server.');
         }
       } finally {
         setLoadingCompanies(false);
@@ -113,9 +115,8 @@ export default function SignupPage() {
         }),
       });
 
-      const data = await response.json();
-
       if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
         throw new Error(data.message || 'Registration failed. Please check your details.');
       }
 

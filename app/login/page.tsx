@@ -56,7 +56,8 @@ export default function LoginPage() {
         localStorage.setItem('authToken', data.token);
       } else {
         // Fallback mock token if backend returns token in alternate property
-        localStorage.setItem('authToken', data.accessToken || 'mock-jwt-token-session');
+        localStorage.setItem("token", data.accessToken);
+        localStorage.setItem("refreshToken", data.refreshToken);
       }
 
       // Redirect after a brief delay for UX feedback
