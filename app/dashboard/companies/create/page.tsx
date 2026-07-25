@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api";
 import React, { useState } from "react";
 import Link from 'next/link'
 
@@ -50,7 +51,7 @@ export default function CreateCompanyPage() {
         throw new Error("Authentication token not found. Please log in again.");
       }
 
-      const response = await fetch("/api/companies", {
+      const response = await apiFetch("/api/companies", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -2,28 +2,61 @@ export async function apiFetch(
   url: string,
   options: RequestInit = {}
 ) {
-  const token =
-    localStorage.getItem("token");
+  let accessToken = localStorage.getItem("accessToken");
 
-  const response = await fetch(url, {
+  const headers: HeadersInit = {
+    ...(options.headers || {}),
+    Authorization: `Bearer ${accessToken}`,
+    "Content-Type": "application/json",
+  };
+
+  let response = await fetch(url, {
     ...options,
-
-    headers: {
-      "Content-Type": "application/json",
-
-      Authorization: token
-        ? `Bearer ${token}`
-        : "",
-
-      ...options.headers,
-    },
+    headers,
   });
 
   if (response.status === 401) {
-    localStorage.removeItem("token");
+    const refreshToken = localStorage.getItem("refreshToken");
 
-    window.location.href = "/login";
+    if (!refreshToken) {
+      window.location.href = "/login";
+      throw new Error("Login required.");
+    }
+
+    const refreshResponse = await apiFetch("/api/auth/refresh", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        refreshToken,
+      }),
+    });
+
+    if (!refreshResponse.ok) {
+      localStorage.clear();
+      window.location.href = "/login";
+      throw new Error("Session expired.");
+    }
+
+    const refreshData = await refreshResponse.json();
+
+    localStorage.setItem(
+      "accessToken",
+      refreshData.accessToken
+    );
+
+    accessToken = refreshData.accessToken;
+
+    response = await fetch(url, {
+      ...options,
+      headers: {
+        ...(options.headers || {}),
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+    });
   }
 
-  return response.json();
+  return response;
 }

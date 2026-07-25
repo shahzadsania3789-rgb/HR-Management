@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link'
+import { apiFetch } from "@/lib/api";
 import React, { useState, useEffect } from 'react';
 import { Loader2, ChevronRight, ArrowLeft, CheckCircle2, AlertCircle, Save } from 'lucide-react';
 
@@ -26,7 +28,7 @@ export default function EditCompanyPage() {
     async function fetchCompanyDetails() {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('token') || '' : '';
-        const response = await fetch(`/api/companies/${companyId}`, {
+        const response = await apiFetch(`/api/companies/${companyId}`, {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',
@@ -78,7 +80,7 @@ export default function EditCompanyPage() {
 
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('token') || '' : '';
-      const response = await fetch(`/api/companies/${companyId}`, {
+      const response = await apiFetch(`/api/companies/${companyId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -122,18 +124,18 @@ export default function EditCompanyPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
         <div>
           <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-500 mb-1">
-            <a href="/dashboard/companies" className="hover:text-[#00a3cc]">Companies</a>
+            <Link href="/dashboard/companies" className="hover:text-[#00a3cc]">Companies</Link>
             <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
             <span className="text-gray-900 font-medium">src/app/dashboard/companies/[id]/edit/page.tsx</span>
           </div>
           <h1 className="text-xl font-bold text-gray-900">Edit Company Profile ({companyId})</h1>
         </div>
-        <a 
+        <Link 
           href="/dashboard/companies"
           className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs sm:text-sm font-semibold rounded-xl transition-all"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Companies
-        </a>
+        </Link>
       </div>
 
       {success && (
@@ -267,12 +269,12 @@ export default function EditCompanyPage() {
         </div>
 
         <div className="flex justify-end gap-4 pt-4 border-t border-gray-100">
-          <a 
+          <Link
             href="/dashboard/companies" 
             className="px-6 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm font-semibold text-gray-700 bg-white hover:bg-gray-50 transition-all flex items-center"
           >
             Cancel
-          </a>
+          </Link>
           <button 
             type="submit" 
             disabled={submitting}

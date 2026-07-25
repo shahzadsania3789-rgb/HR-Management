@@ -1,5 +1,6 @@
 "use client";
 
+import { apiFetch } from "@/lib/api";
 import React, { useState, useEffect } from 'react';
 import { 
   Building2, 
@@ -71,7 +72,7 @@ export default function DesignationsModule() {
   const fetchData = async () => {
     setLoading(true);
     setError(null);
-    try {
+    try{
       const token = getToken();
       const headers: Record<string, string> = {
         'Content-Type': 'application/json'
@@ -124,7 +125,7 @@ export default function DesignationsModule() {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch(getApiUrl(`/api/designations/${id}`), { headers });
+      const res = await apiFetch(getApiUrl(`/api/designations/${id}`), { headers });
       if (!res.ok) throw new Error('Failed to fetch designation details');
       
       const data = await res.json();
@@ -159,7 +160,7 @@ export default function DesignationsModule() {
       };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch(url, {
+      const res = await apiFetch(url, {
         method,
         headers,
         body: JSON.stringify(formData)

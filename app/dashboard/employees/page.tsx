@@ -1,5 +1,7 @@
 "use client"
 
+import {apiFetch} from "@/lib/api"
+import Link from "next/link"
 import React, { useState, useEffect, useCallback } from "react";
 
 interface Employee {
@@ -147,12 +149,12 @@ export default function EmployeesListPage() {
           >
             {authToken ? "🔑 Update Token" : "⚠️ Set Token"}
           </button>
-          <a
+          <Link
             href="/dashboard/employees/create"
             className="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
           >
             + Create Employee
-          </a>
+          </Link>
         </div>
       </div>
 
@@ -208,12 +210,12 @@ export default function EmployeesListPage() {
             <p className="text-gray-500 dark:text-gray-400 text-sm mb-4">
               No employees found in the system.
             </p>
-            <a
+            <Link
               href="/dashboard/employees/create"
               className="inline-flex items-center text-sm font-medium text-indigo-600 hover:text-indigo-500"
             >
               &rarr; Create your first employee
-            </a>
+            </Link>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -286,12 +288,12 @@ export default function EmployeesListPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                      <a
+                      <Link
                         href={`/dashboard/employees/${emp.id}`}
                         className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-900"
                       >
                         Edit
-                      </a>
+                      </Link>
                       <button
                         onClick={() => setDeleteId(emp.id)}
                         className="text-red-600 dark:text-red-400 hover:text-red-900"

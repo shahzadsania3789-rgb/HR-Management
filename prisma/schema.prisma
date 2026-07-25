@@ -7,6 +7,134 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Company {
+  id           Int           @id @default(autoincrement())
+  name         String
+  email        String        @unique
+  phone        String
+  address      String
+  website      String?
+  status       Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  designations Designation[]
+  employees    Employee[]
+  projects     Project[]
+  salaries     Salary[]
+  users        User[]
+}
+
+model Designation {
+  id          Int        @id @default(autoincrement())
+  title       String
+  description String?
+  companyId   Int
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  company     Company    @relation(fields: [companyId], references: [id])
+  employees   Employee[]
+}
+
+model Employee {
+  id                 Int               @id @default(autoincrement())
+  employeeCode       String            @unique
+  firstName          String
+  lastName           String
+  email              String            @unique
+  phone              String
+  address            String
+  joiningDate        DateTime
+  status             EmployeeStatus    @default(ACTIVE)
+  companyId          Int
+  designationId      Int
+  managerId          Int?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  company            Company           @relation(fields: [companyId], references: [id])
+  designation        Designation       @relation(fields: [designationId], references: [id])
+  manager            Employee?         @relation("Manager", fields: [managerId], references: [id])
+  subordinates       Employee[]        @relation("Manager")
+  projectAssignments ProjectEmployee[]
+  salaries           Salary[]
+}
+
+model Salary {
+  id            Int           @id @default(autoincrement())
+  employeeId    Int
+  companyId     Int
+  month         Int
+  year          Int
+  basicSalary   Float
+  allowances    Float         @default(0)
+  bonus         Float         @default(0)
+  deductions    Float         @default(0)
+  netSalary     Float
+  paymentStatus PaymentStatus @default(PENDING)
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  company       Company       @relation(fields: [companyId], references: [id])
+  employee      Employee      @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, month, year])
+}
+
+model Project {
+  id          Int               @id @default(autoincrement())
+  name        String
+  description String?
+  startDate   DateTime
+  endDate     DateTime?
+  status      ProjectStatus     @default(PLANNED)
+  companyId   Int
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  company     Company           @relation(fields: [companyId], references: [id])
+  employees   ProjectEmployee[]
+}
+
+model ProjectEmployee {
+  id         Int      @id @default(autoincrement())
+  projectId  Int
+  employeeId Int
+  role       String
+  assignedAt DateTime @default(now())
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, employeeId])
+}
+
+model User {
+  id            Int            @id @default(autoincrement())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  role          UserRole       @default(HR)
+  isActive      Boolean        @default(true)
+  companyId     Int?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  refreshTokens RefreshToken[]
+  company       Company?       @relation(fields: [companyId], references: [id])
+}
+
+model RefreshToken {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique
+  userId    Int
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model playing_with_neon {
+  id    Int    @id @default(autoincrement())
+  name  String
+  value Float? @db.Real
+}
+
 enum EmployeeStatus {
   ACTIVE
   INACTIVE
@@ -32,181 +160,4 @@ enum UserRole {
   ADMIN
   HR
   MANAGER
-}
-
-model Company {
-  id      Int     @id @default(autoincrement())
-  name    String
-  email   String  @unique
-  phone   String
-  address String
-  website String?
-  status  Boolean @default(true)
-
-  designations Designation[]
-  employees    Employee[]
-  salaries     Salary[]
-  projects     Project[]
-
-  users User[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model Designation {
-  id          Int     @id @default(autoincrement())
-  title       String
-  description String?
-
-  companyId Int
-  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
-
-  employees Employee[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model Employee {
-  id Int @id @default(autoincrement())
-
-  employeeCode String @unique
-
-  firstName String
-  lastName  String
-
-  email   String @unique
-  phone   String
-  address String
-
-  joiningDate DateTime
-
-  status EmployeeStatus @default(ACTIVE)
-
-  companyId Int
-  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
-
-  designationId Int
-  designation   Designation @relation(fields: [designationId], references: [id], onDelete: Restrict)
-
-  managerId Int?
-  manager   Employee? @relation("Manager", fields: [managerId], references: [id])
-
-  subordinates Employee[] @relation("Manager")
-
-  salaries Salary[]
-
-  projectAssignments ProjectEmployee[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model Salary {
-  id Int @id @default(autoincrement())
-
-  employeeId Int
-  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
-
-  companyId Int
-  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
-
-  month Int
-  year  Int
-
-  basicSalary Float
-  allowances  Float @default(0)
-  bonus       Float @default(0)
-  deductions  Float @default(0)
-
-  netSalary Float
-
-  paymentStatus PaymentStatus @default(PENDING)
-
-  paidAt DateTime?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([employeeId, month, year])
-}
-
-model Project {
-  id Int @id @default(autoincrement())
-
-  name        String
-  description String?
-
-  startDate DateTime
-  endDate   DateTime?
-
-  status ProjectStatus @default(PLANNED)
-
-  companyId Int
-  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
-
-  employees ProjectEmployee[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model ProjectEmployee {
-  id Int @id @default(autoincrement())
-
-  projectId  Int
-  employeeId Int
-
-  role String
-
-  assignedAt DateTime @default(now())
-
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-
-  @@unique([projectId, employeeId])
-}
-
-model User {
-  id Int @id @default(autoincrement())
-
-  name String
-
-  email String @unique
-
-  refreshToken String?
-
-  passwordHash String
-
-  role UserRole @default(HR)
-
-  isActive Boolean @default(true)
-
-  companyId Int?
-
-  company Company? @relation(fields: [companyId], references: [id])
-
-  refreshTokens RefreshToken[]
-
-  createdAt DateTime @default(now())
-
-  updatedAt DateTime @updatedAt
-}
-
-model RefreshToken {
-  id Int @id @default(autoincrement())
-
-  token String @unique
-
-  userId Int
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  expiresAt DateTime
-
-  createdAt DateTime @default(now())
-
-  updatedAt DateTime @updatedAt
 }

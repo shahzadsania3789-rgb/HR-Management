@@ -1,17 +1,17 @@
 'use client';
 
 import React, { useState } from 'react';
-import { 
-  Building2, 
-  Mail, 
-  Lock, 
-  Loader2, 
-  AlertCircle, 
-  CheckCircle2, 
+import {
+  Building2,
+  Mail,
+  Lock,
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
   ArrowRight,
   ShieldCheck,
   Users,
-  Briefcase
+  Briefcase,
 } from 'lucide-react';
 
 export default function LoginPage() {
@@ -23,10 +23,10 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+
     setError(null);
     setSuccess(null);
 
-    // Basic validation
     if (!email.trim() || !password.trim()) {
       setError('Please fill in both email and password fields.');
       return;
@@ -40,36 +40,38 @@ export default function LoginPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({
+          email,
+          password,
+        }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || 'Invalid credentials or authentication failed.');
+        throw new Error(data.message || 'Login failed.');
       }
 
-      // Successful login
+      // Save tokens
+      localStorage.setItem('accessToken', data.accessToken);
+      localStorage.setItem('refreshToken', data.refreshToken);
+
+      // Save user (optional)
+      if (data.user) {
+        localStorage.setItem('user', JSON.stringify(data.user));
+      }
+
       setSuccess('Login successful! Redirecting to dashboard...');
-      
-      if (data.token) {
-        localStorage.setItem('authToken', data.token);
-      } else {
-        // Fallback mock token if backend returns token in alternate property
-        localStorage.setItem("token", data.accessToken);
-        localStorage.setItem("refreshToken", data.refreshToken);
-      }
 
-      // Redirect after a brief delay for UX feedback
       setTimeout(() => {
         window.location.href = '/dashboard';
       }, 1000);
 
-    } catch (err: unknown) {
+    } catch (err) {
       if (err instanceof Error) {
         setError(err.message);
       } else {
-        setError('An unexpected error occurred during login. Please try again.');
+        setError('Something went wrong.');
       }
     } finally {
       setLoading(false);

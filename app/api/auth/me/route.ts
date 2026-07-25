@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyToken } from "@/lib/jwt";
+import { verifyAccessToken } from "@/lib/jwt";
 
 export async function GET(request: NextRequest) {
   try {
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
 
     const token = authorization.split(" ")[1];
 
-    const payload = verifyToken(token) as {
+    const payload = verifyAccessToken(token) as {
       userId: number;
     };
 

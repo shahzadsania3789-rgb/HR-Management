@@ -1,5 +1,7 @@
 "use client"
 
+import Link from 'next/link'
+import { apiFetch } from "@/lib/api";
 import React, { useState, useEffect, useCallback } from 'react';
 import { 
   Plus, 
@@ -42,7 +44,7 @@ export default function CompaniesPage() {
     setError(null);
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('token') || '' : '';
-      const response = await fetch('/api/companies', {
+      const response = await apiFetch('/api/companies', {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -79,7 +81,7 @@ export default function CompaniesPage() {
 
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('token') || '' : '';
-      const response = await fetch(`/api/companies/${deleteId}`, {
+      const response = await apiFetch(`/api/companies/${deleteId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -121,20 +123,20 @@ export default function CompaniesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
         <div>
           <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-500 mb-1">
-            <a href="/dashboard/companies" className="hover:text-[#00a3cc]">Dashboard</a>
+            <Link href="/dashboard/companies" className="hover:text-[#00a3cc]">Dashboard</Link>
             <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
             <span className="text-gray-900 font-medium">src/app/dashboard/companies/page.tsx</span>
           </div>
           <h1 className="text-xl font-bold text-gray-900">Companies Management</h1>
         </div>
         <div className="flex items-center gap-2">
-          <a 
+          <Link 
             href="/dashboard/companies/create"
             className="inline-flex items-center gap-2 px-4 py-2 bg-[#00a3cc] hover:bg-[#008fb3] text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition-all"
           >
             <Plus className="w-4 h-4" />
             Add Company
-          </a>
+          </Link>
         </div>
       </div>
 

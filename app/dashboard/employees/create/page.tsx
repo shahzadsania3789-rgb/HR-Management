@@ -1,408 +1,537 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useEffect, useState, use } from "react";
+import { useRouter } from "next/navigation";
+import { apiFetch } from "@/lib/api";
+import {
+  Building2,
+  Briefcase,
+  UserCheck,
+  Calendar,
+  ArrowLeft,
+  Edit3,
+  Trash2,
+  Save,
+  X,
+  AlertCircle,
+  Loader2,
+  Mail,
+  Phone,
+  MapPin,
+  ShieldAlert,
+} from "lucide-react";
 
 interface Company {
-  id: string | number;
+  id: string;
   name: string;
 }
 
 interface Designation {
-  id: string | number;
-  title: string;
+  id: string;
+  name?: string;
+  title?: string;
+  companyId?: string;
+}
+
+interface Manager {
+  id: string;
+  firstName?: string;
+  lastName?: string;
+  name?: string;
+  email: string;
 }
 
 interface Employee {
-  id: string | number;
-  firstName: string;
-  lastName: string;
-  employeeCode?: string;
-}
-
-interface EmployeeFormData {
-  employeeCode: string;
-  firstName: string;
-  lastName: string;
+  id: string;
+  firstName?: string;
+  lastName?: string;
+  name?: string;
   email: string;
-  phone: string;
-  address: string;
-  joiningDate: string;
-  status: "ACTIVE" | "INACTIVE";
+  phone?: string;
+  address?: string;
+  status: string;
+  joinedDate: string;
   companyId: string;
   designationId: string;
-  managerId: string;
+  managerId?: string;
+  company?: Company;
+  designation?: Designation;
+  manager?: Manager;
 }
 
-export default function CreateEmployeePage() {
-  const [formData, setFormData] = useState<EmployeeFormData>({
-    employeeCode: "",
+export default function EmployeeDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const resolvedParams = use(params);
+  const employeeId = resolvedParams.id;
+  const router = useRouter();
+
+  const [employee, setEmployee] = useState<Employee | null>(null);
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [designations, setDesignations] = useState<Designation[]>([]);
+  const [allEmployees, setAllEmployees] = useState<Employee[]>([]);
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
     email: "",
     phone: "",
     address: "",
-    joiningDate: new Date().toISOString().split("T")[0],
-    status: "ACTIVE",
+    status: "",
     companyId: "",
     designationId: "",
     managerId: "",
   });
 
-  const [companies, setCompanies] = useState<Company[]>([]);
-  const [designations, setDesignations] = useState<Designation[]>([]);
-  const [employees, setEmployees] = useState<Employee[]>([]);
-
-  const [loading, setLoading] = useState<boolean>(false);
-  const [fetchingDropdowns, setFetchingDropdowns] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  
-  const [authToken, setAuthToken] = useState<string | null>(null);
-  const [manualTokenInput, setManualTokenInput] = useState<string>("");
-  const [showTokenModal, setShowTokenModal] = useState<boolean>(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem("authToken");
-    if (token) {
-      setAuthToken(token);
-    } else {
-      setShowTokenModal(true);
-      setFetchingDropdowns(false);
-    }
-  }, []);
+    fetchEmployeeData();
+  }, [employeeId]);
 
-  const fetchDropdownData = useCallback(async (token: string) => {
-    setFetchingDropdowns(true);
-    setError(null);
+  const fetchEmployeeData = async () => {
     try {
-      const [compRes, desRes, empRes] = await Promise.all([
-        fetch("/api/companies", {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetch("/api/designations", {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetch("/api/employees", {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
+      setLoading(true);
+      setError(null);
+
+      const [empRes, desRes, compRes, allEmpRes] = await Promise.all([
+        apiFetch(`/api/employees/${employeeId}`),
+        apiFetch("/api/designations"),
+        apiFetch("/api/companies"),
+        apiFetch("/api/employees"),
       ]);
 
-      if (compRes.status === 401 || desRes.status === 401 || empRes.status === 401) {
-        setShowTokenModal(true);
-        throw new Error("Authentication failed or token expired.");
+      const empData: Employee = empRes;
+      
+      const desData: Designation[] = Array.isArray(desRes) 
+        ? desRes 
+        : desRes.designations || desRes.data || [];
+
+      const compData: Company[] = Array.isArray(compRes) 
+        ? compRes 
+        : compRes.companies || compRes.data || [];
+
+      const allEmpData: Employee[] = Array.isArray(allEmpRes) 
+        ? allEmpRes 
+        : allEmpRes.employees || allEmpRes.data || [];
+
+      setEmployee(empData);
+      setDesignations(desData);
+      setCompanies(compData);
+      setAllEmployees(allEmpData);
+
+      // Support split first/last name or combined name property
+      let fName = empData.firstName || "";
+      let lName = empData.lastName || "";
+      if ((!fName || !lName) && empData.name) {
+        const parts = empData.name.trim().split(" ");
+        fName = parts[0] || "";
+        lName = parts.slice(1).join(" ") || "";
       }
 
-      const compData = await compRes.json();
-      const desData = await desRes.json();
-      const empData = await empRes.json();
-
-      setCompanies(Array.isArray(compData) ? compData : compData.companies || compData.data || []);
-      setDesignations(Array.isArray(desData) ? desData : desData.designations || desData.data || []);
-      setEmployees(Array.isArray(empData) ? empData : empData.employees || empData.data || []);
+      setFormData({
+        firstName: fName,
+        lastName: lName,
+        email: empData.email || "",
+        phone: empData.phone || "",
+        address: empData.address || "",
+        status: empData.status || "ACTIVE",
+        companyId: empData.companyId || "",
+        designationId: empData.designationId || "",
+        managerId: empData.managerId || "",
+      });
     } catch (err: any) {
-      setError(err.message || "Failed to load reference data for dropdowns.");
+      setError(err.message || "An unexpected error occurred.");
     } finally {
-      setFetchingDropdowns(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (authToken) {
-      fetchDropdownData(authToken);
-    }
-  }, [authToken, fetchDropdownData]);
-
-  const handleSaveToken = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (manualTokenInput.trim()) {
-      const token = manualTokenInput.trim();
-      localStorage.setItem("authToken", token);
-      setAuthToken(token);
-      setShowTokenModal(false);
-      setError(null);
-      fetchDropdownData(token);
+      setLoading(false);
     }
   };
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+  const handleInputChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    setError(null);
-    setSuccessMessage(null);
-
-    const token = localStorage.getItem("authToken");
-    if (!token) {
-      setShowTokenModal(true);
-      setLoading(false);
-      setError("Authentication required. Please provide your JWT token.");
-      return;
-    }
-
     try {
-      // Build payload matching exact Prisma model specifications
+      setSaving(true);
+      setError(null);
+      setSuccessMessage(null);
+
       const payload = {
-        employeeCode: formData.employeeCode.trim() || undefined,
-        firstName: formData.firstName.trim(),
-        lastName: formData.lastName.trim(),
-        email: formData.email.trim(),
-        phone: formData.phone.trim() || undefined,
-        address: formData.address.trim() || undefined,
-        joiningDate: formData.joiningDate ? new Date(formData.joiningDate).toISOString() : new Date().toISOString(),
-        status: formData.status,
-        companyId: formData.companyId ? Number(formData.companyId) : undefined,
-        designationId: formData.designationId ? Number(formData.designationId) : undefined,
-        managerId: formData.managerId ? Number(formData.managerId) : null,
+        ...formData,
+        name: `${formData.firstName} ${formData.lastName}`.trim(),
       };
 
-      const response = await fetch("/api/employees", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+      const updatedEmployee = await apiFetch(`/api/employees/${employeeId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        if (response.status === 401) {
-          setShowTokenModal(true);
-        }
-        throw new Error(data.message || data.error || "Failed to create employee record.");
-      }
-
-      setSuccessMessage("Employee successfully created! Redirecting...");
-      setTimeout(() => {
-        window.location.href = "/dashboard/employees";
-      }, 1000);
+      setEmployee(updatedEmployee);
+      setIsEditing(false);
+      setSuccessMessage("Employee updated successfully.");
+      await fetchEmployeeData();
     } catch (err: any) {
-      setError(err.message || "An unexpected error occurred while creating employee.");
+      setError(err.message || "Failed to save changes.");
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
+  const handleDelete = async () => {
+    try {
+      setDeleting(true);
+      setError(null);
+
+      await apiFetch(`/api/employees/${employeeId}`, {
+        method: "DELETE",
+      });
+
+      router.push("/dashboard/employees");
+    } catch (err: any) {
+      setError(err.message || "Failed to delete employee.");
+      setDeleting(false);
+      setShowDeleteModal(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+          <p className="text-sm font-medium text-gray-600">
+            Loading employee details...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error && !employee) {
+    return (
+      <div className="max-w-4xl mx-auto p-6">
+        <div className="bg-red-50 border border-red-200 rounded-xl p-6 flex flex-col items-center text-center">
+          <AlertCircle className="w-10 h-10 text-red-500 mb-2" />
+          <h2 className="text-lg font-semibold text-red-800">
+            Error Loading Profile
+          </h2>
+          <p className="text-sm text-red-600 mt-1">{error}</p>
+          <button
+            onClick={() => router.push("/dashboard/employees")}
+            className="mt-4 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-sm font-medium shadow-sm hover:bg-gray-50 transition"
+          >
+            Back to Employees
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const getDesignationName = (des?: Designation) => {
+    if (!des) {
+      const found = designations.find((d) => d.id === employee?.designationId);
+      if (found) return found.title || found.name || "Unassigned";
+      return "Unassigned";
+    }
+    return des.title || des.name || "Unassigned";
+  };
+
+  const getEmployeeDisplayName = (emp: Employee) => {
+    if (emp.firstName && emp.lastName) return `${emp.firstName} ${emp.lastName}`;
+    return emp.name || emp.email;
+  };
+
+  const filteredDesignations = designations.filter((d) => {
+    if (!formData.companyId || !d.companyId) return true;
+    return String(d.companyId) === String(formData.companyId);
+  });
+
   return (
-    <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
-      {/* Top Navigation & Token Helper Control */}
-      <div className="mb-6 flex items-center justify-between">
-        <a
-          href="/dashboard/employees"
-          className="text-sm font-medium text-indigo-600 hover:text-indigo-500 flex items-center gap-1"
-        >
-          &larr; Back to Employees
-        </a>
+    <div className="max-w-5xl mx-auto p-6 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <button
-          onClick={() => setShowTokenModal(true)}
-          className="text-xs bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 px-3 py-1.5 rounded transition"
+          onClick={() => router.push("/dashboard/employees")}
+          className="inline-flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition w-fit"
         >
-          {authToken ? "🔑 Update Auth Token" : "⚠️ Set Auth Token"}
+          <ArrowLeft className="w-4 h-4" />
+          Back to Employee Directory
         </button>
+
+        <div className="flex items-center gap-3">
+          {!isEditing ? (
+            <>
+              <button
+                onClick={() => setIsEditing(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium shadow-sm hover:bg-blue-700 transition"
+              >
+                <Edit3 className="w-4 h-4" />
+                Edit Profile
+              </button>
+              <button
+                onClick={() => setShowDeleteModal(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-red-200 text-red-600 rounded-lg text-sm font-medium shadow-sm hover:bg-red-50 transition"
+              >
+                <Trash2 className="w-4 h-4" />
+                Delete
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={() => setIsEditing(false)}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg text-sm font-medium shadow-sm hover:bg-gray-50 transition"
+            >
+              <X className="w-4 h-4" />
+              Cancel
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Token Modal / Banner */}
-      {showTokenModal && (
-        <div className="mb-6 bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-300 dark:border-yellow-700 p-4 rounded-lg shadow-sm">
-          <h3 className="text-sm font-bold text-yellow-800 dark:text-yellow-200 mb-1">
-            JWT Token Authentication Required
-          </h3>
-          <p className="text-xs text-yellow-700 dark:text-yellow-300 mb-3">
-            Your backend requires <code className="bg-yellow-100 dark:bg-yellow-800 px-1 py-0.5 rounded">Authorization: Bearer &lt;token&gt;</code>. Please input your JWT token to store it in <code className="bg-yellow-100 dark:bg-yellow-800 px-1 py-0.5 rounded">localStorage.setItem(&quot;authToken&quot;, ...)</code>.
-          </p>
-          <form onSubmit={handleSaveToken} className="flex gap-2">
-            <input
-              type="text"
-              placeholder="Paste your JWT token here..."
-              value={manualTokenInput}
-              onChange={(e) => setManualTokenInput(e.target.value)}
-              className="flex-1 text-xs px-3 py-2 border border-yellow-300 dark:border-yellow-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-yellow-500"
-            />
-            <button
-              type="submit"
-              className="bg-yellow-600 hover:bg-yellow-700 text-white text-xs px-4 py-2 rounded font-medium shadow-sm transition"
-            >
-              Save Token
-            </button>
-          </form>
+      {successMessage && (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-sm font-medium">
+          {successMessage}
+        </div>
+      )}
+      {error && (
+        <div className="p-4 bg-red-50 border border-red-200 text-red-800 rounded-xl text-sm font-medium">
+          {error}
         </div>
       )}
 
-      {/* Main Form Card */}
-      <div className="bg-white dark:bg-gray-800 shadow rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700">
-        <div className="px-6 py-5 border-b border-gray-200 dark:border-gray-700">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">
-            Create New Employee
-          </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Add a new staff member matching your PostgreSQL Prisma schema.
-          </p>
-        </div>
+      {!isEditing ? (
+        <div className="space-y-6">
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+            <div className="h-32 bg-gradient-to-r from-blue-600 to-indigo-700" />
+            <div className="px-6 pb-6 pt-0 relative flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-12">
+              <div className="flex items-end gap-4">
+                <div className="w-24 h-24 rounded-2xl bg-white border-4 border-white shadow-md flex items-center justify-center text-2xl font-bold text-blue-600 bg-blue-50">
+                  {employee ? getEmployeeDisplayName(employee)[0]?.toUpperCase() : "E"}
+                </div>
+                <div className="mb-1">
+                  <h1 className="text-2xl font-bold text-gray-900">
+                    {employee ? getEmployeeDisplayName(employee) : ""}
+                  </h1>
+                  <p className="text-sm text-gray-500 font-medium">
+                    {getDesignationName(employee?.designation)}
+                  </p>
+                </div>
+              </div>
 
-        {fetchingDropdowns ? (
-          <div className="py-16 text-center text-sm text-gray-500 dark:text-gray-400">
-            Loading company, designation, and manager dropdown options...
+              <div>
+                <span
+                  className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${
+                    employee?.status === "ACTIVE"
+                      ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                      : "bg-gray-100 text-gray-800 border border-gray-200"
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full mr-1.5 ${
+                      employee?.status === "ACTIVE"
+                        ? "bg-emerald-500"
+                        : "bg-gray-500"
+                    }`}
+                  />
+                  {employee?.status}
+                </span>
+              </div>
+            </div>
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="px-6 py-6 space-y-6">
-            {/* Error Banner */}
-            {error && (
-              <div className="bg-red-50 dark:bg-red-900/30 border border-red-400 dark:border-red-600 text-red-700 dark:text-red-300 px-4 py-3 rounded text-sm">
-                {error}
-              </div>
-            )}
 
-            {/* Success Banner */}
-            {successMessage && (
-              <div className="bg-green-50 dark:bg-green-900/30 border border-green-400 dark:border-green-600 text-green-700 dark:text-green-300 px-4 py-3 rounded text-sm">
-                {successMessage}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4">
+              <h2 className="text-base font-semibold text-gray-900 border-b border-gray-100 pb-3">
+                Contact Information
+              </h2>
+              <div className="space-y-3 text-sm">
+                <div className="flex items-center gap-3 text-gray-600">
+                  <Mail className="w-4 h-4 text-gray-400 shrink-0" />
+                  <span className="truncate">{employee?.email}</span>
+                </div>
+                <div className="flex items-center gap-3 text-gray-600">
+                  <Phone className="w-4 h-4 text-gray-400 shrink-0" />
+                  <span>{employee?.phone || "Not Provided"}</span>
+                </div>
+                <div className="flex items-start gap-3 text-gray-600">
+                  <MapPin className="w-4 h-4 text-gray-400 shrink-0 mt-0.5" />
+                  <span>{employee?.address || "Not Provided"}</span>
+                </div>
               </div>
-            )}
+            </div>
 
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-              {/* Employee Code */}
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4 md:col-span-2">
+              <h2 className="text-base font-semibold text-gray-900 border-b border-gray-100 pb-3">
+                Employment & Organization
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-sm">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-gray-500 font-medium">
+                    <Building2 className="w-4 h-4 text-blue-600" />
+                    Company Details
+                  </div>
+                  <p className="text-gray-900 font-semibold pl-6">
+                    {employee?.company?.name ||
+                      companies.find((c) => c.id === employee?.companyId)?.name ||
+                      "Unassigned"}
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-gray-500 font-medium">
+                    <Briefcase className="w-4 h-4 text-blue-600" />
+                    Designation Details
+                  </div>
+                  <p className="text-gray-900 font-semibold pl-6">
+                    {getDesignationName(employee?.designation)}
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-gray-500 font-medium">
+                    <UserCheck className="w-4 h-4 text-blue-600" />
+                    Manager Details
+                  </div>
+                  <p className="text-gray-900 font-semibold pl-6">
+                    {employee?.manager
+                      ? getEmployeeDisplayName(employee.manager as Employee)
+                      : employee?.managerId
+                      ? getEmployeeDisplayName(
+                          allEmployees.find((e) => e.id === employee.managerId) || {
+                            email: "Assigned Manager",
+                          }
+                        )
+                      : "No Manager Assigned"}
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-gray-500 font-medium">
+                    <Calendar className="w-4 h-4 text-blue-600" />
+                    Joined Date
+                  </div>
+                  <p className="text-gray-900 font-semibold pl-6">
+                    {employee?.joinedDate
+                      ? new Date(employee.joinedDate).toLocaleDateString(
+                          undefined,
+                          {
+                            year: "numeric",
+                            month: "long",
+                            day: "numeric",
+                          }
+                        )
+                      : "Not Available"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 sm:p-8">
+          <div className="border-b border-gray-100 pb-4 mb-6">
+            <h2 className="text-lg font-semibold text-gray-900">
+              Edit Employee Profile
+            </h2>
+            <p className="text-sm text-gray-500">
+              Update personal details, company assignments, and designations.
+            </p>
+          </div>
+
+          <form onSubmit={handleUpdate} className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div>
-                <label
-                  htmlFor="employeeCode"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  Employee Code
-                </label>
-                <input
-                  type="text"
-                  name="employeeCode"
-                  id="employeeCode"
-                  value={formData.employeeCode}
-                  onChange={handleChange}
-                  placeholder="EMP-001"
-                  className="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:text-sm"
-                />
-              </div>
-
-              {/* Status */}
-              <div>
-                <label
-                  htmlFor="status"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  Status <span className="text-red-500">*</span>
-                </label>
-                <select
-                  name="status"
-                  id="status"
-                  required
-                  value={formData.status}
-                  onChange={handleChange}
-                  className="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:text-sm"
-                >
-                  <option value="ACTIVE">ACTIVE</option>
-                  <option value="INACTIVE">INACTIVE</option>
-                </select>
-              </div>
-
-              {/* First Name */}
-              <div>
-                <label
-                  htmlFor="firstName"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  First Name <span className="text-red-500">*</span>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  First Name
                 </label>
                 <input
                   type="text"
                   name="firstName"
-                  id="firstName"
-                  required
                   value={formData.firstName}
-                  onChange={handleChange}
-                  placeholder="John"
-                  className="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:text-sm"
+                  onChange={handleInputChange}
+                  required
+                  className="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
-              {/* Last Name */}
               <div>
-                <label
-                  htmlFor="lastName"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  Last Name <span className="text-red-500">*</span>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Last Name
                 </label>
                 <input
                   type="text"
                   name="lastName"
-                  id="lastName"
-                  required
                   value={formData.lastName}
-                  onChange={handleChange}
-                  placeholder="Doe"
-                  className="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:text-sm"
+                  onChange={handleInputChange}
+                  required
+                  className="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
-              {/* Email */}
               <div>
-                <label
-                  htmlFor="email"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  Email Address <span className="text-red-500">*</span>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Email Address
                 </label>
                 <input
                   type="email"
                   name="email"
-                  id="email"
-                  required
                   value={formData.email}
-                  onChange={handleChange}
-                  placeholder="john.doe@company.com"
-                  className="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:text-sm"
+                  onChange={handleInputChange}
+                  required
+                  className="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
-              {/* Phone */}
               <div>
-                <label
-                  htmlFor="phone"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Phone Number
                 </label>
                 <input
                   type="text"
                   name="phone"
-                  id="phone"
                   value={formData.phone}
-                  onChange={handleChange}
-                  placeholder="+1 (555) 123-4567"
-                  className="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:text-sm"
+                  onChange={handleInputChange}
+                  className="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
-              {/* Company Dropdown */}
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Residential Address
+                </label>
+                <input
+                  type="text"
+                  name="address"
+                  value={formData.address}
+                  onChange={handleInputChange}
+                  className="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
               <div>
-                <label
-                  htmlFor="companyId"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Company
                 </label>
                 <select
                   name="companyId"
-                  id="companyId"
                   value={formData.companyId}
-                  onChange={handleChange}
-                  className="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:text-sm"
+                  onChange={handleInputChange}
+                  required
+                  className="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                 >
                   <option value="">Select Company</option>
                   {companies.map((comp) => (
@@ -413,111 +542,128 @@ export default function CreateEmployeePage() {
                 </select>
               </div>
 
-              {/* Designation Dropdown */}
               <div>
-                <label
-                  htmlFor="designationId"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
+                <label className="block text-sm font-medium text-gray-700 mb-1">
                   Designation
                 </label>
                 <select
                   name="designationId"
-                  id="designationId"
                   value={formData.designationId}
-                  onChange={handleChange}
-                  className="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:text-sm"
+                  onChange={handleInputChange}
+                  required
+                  className="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                 >
                   <option value="">Select Designation</option>
-                  {designations.map((des) => (
+                  {filteredDesignations.map((des) => (
                     <option key={des.id} value={des.id}>
-                      {des.title}
+                      {des.title || des.name || "Unnamed Designation"}
                     </option>
                   ))}
                 </select>
               </div>
 
-              {/* Manager Dropdown */}
               <div>
-                <label
-                  htmlFor="managerId"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  Manager
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Reporting Manager
                 </label>
                 <select
                   name="managerId"
-                  id="managerId"
                   value={formData.managerId}
-                  onChange={handleChange}
-                  className="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:text-sm"
+                  onChange={handleInputChange}
+                  className="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                 >
-                  <option value="">None (No Manager)</option>
-                  {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.firstName} {emp.lastName} {emp.employeeCode ? `(${emp.employeeCode})` : ""}
-                    </option>
-                  ))}
+                  <option value="">No Manager (Self / Top Level)</option>
+                  {allEmployees
+                    .filter((emp) => emp.id !== employeeId)
+                    .map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {getEmployeeDisplayName(emp)}
+                      </option>
+                    ))}
                 </select>
               </div>
 
-              {/* Joining Date */}
               <div>
-                <label
-                  htmlFor="joiningDate"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                  Joining Date
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Status
                 </label>
-                <input
-                  type="date"
-                  name="joiningDate"
-                  id="joiningDate"
-                  value={formData.joiningDate}
-                  onChange={handleChange}
-                  className="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:text-sm"
-                />
-              </div>
-
-              {/* Address */}
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="address"
-                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                <select
+                  name="status"
+                  value={formData.status}
+                  onChange={handleInputChange}
+                  required
+                  className="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                 >
-                  Address
-                </label>
-                <textarea
-                  name="address"
-                  id="address"
-                  rows={3}
-                  value={formData.address}
-                  onChange={handleChange}
-                  placeholder="123 Employee St, City, Country"
-                  className="mt-1 block w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 sm:text-sm"
-                />
+                  <option value="ACTIVE">Active</option>
+                  <option value="INACTIVE">Inactive</option>
+                  <option value="ON_LEAVE">On Leave</option>
+                </select>
               </div>
             </div>
 
-            {/* Form Actions */}
-            <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-              <a
-                href="/dashboard/employees"
-                className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none"
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => setIsEditing(false)}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
               >
                 Cancel
-              </a>
+              </button>
               <button
                 type="submit"
-                disabled={loading}
-                className="inline-flex justify-center rounded-md border border-transparent bg-indigo-600 py-2 px-4 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50"
+                disabled={saving}
+                className="inline-flex items-center gap-2 px-5 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium shadow-sm hover:bg-blue-700 transition disabled:opacity-50"
               >
-                {loading ? "Creating..." : "Create Employee"}
+                {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                <Save className="w-4 h-4" />
+                Save Changes
               </button>
             </div>
           </form>
-        )}
-      </div>
+        </div>
+      )}
+
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-center gap-3 text-red-600">
+              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center shrink-0">
+                <ShieldAlert className="w-5 h-5" />
+              </div>
+              <h3 className="text-lg font-semibold text-gray-900">
+                Confirm Deletion
+              </h3>
+            </div>
+            <p className="text-sm text-gray-600">
+              Are you sure you want to delete employee{" "}
+              <strong className="text-gray-900">
+                {employee ? getEmployeeDisplayName(employee) : ""}
+              </strong>
+              ? This action cannot be undone and will permanently remove all
+              associated database records.
+            </p>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(false)}
+                disabled={deleting}
+                className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleting}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium shadow-sm hover:bg-red-700 transition disabled:opacity-50"
+              >
+                {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
+                Delete Permanently
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
